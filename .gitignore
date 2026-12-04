@@ -23,16 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 
-# Variables secrètes
+# Secrets
 .env
 .env.*
 !.env.example
-
-# Python / Django
-venv/
-.venv/
-__pycache__/
-*.pyc
-
-# Base de données locale
-db.sqlite3

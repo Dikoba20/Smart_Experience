@@ -67,6 +67,7 @@ export async function chatWithAI(product, extra, level, history, question, signa
     avis: extra.reviews,
     note: product.rating,
     nombreAvis: product.reviewsCount,
+    meteo: extra.meteo || 'non renseignée par le client',
     services: 'Livraison offerte dès 50 €, retours gratuits sous 365 jours, paiement en 4 fois dès 200 €',
   }
   const res = await fetch('/api/chat', {

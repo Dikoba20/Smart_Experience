@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { kindOf, mainTag, tagsOf, useWeather, weatherNote } from '../engine/weather.js'
+import { useAccount } from '../account.js'
 
 // Léon, le caméléon de Smart Experience : dessin original en SVG.
 // Il prend la couleur de l'univers du produit, porte une tenue selon le sport,
@@ -247,6 +248,23 @@ export function FloatingMascot({ entry, level, epure }) {
     mascot.say('surprise', LEVEL_LINE[level])
   }, [level])
 
+  // Accueil par le prénom : à la connexion, et une fois par visite
+  const { user } = useAccount()
+  const who = user?.email
+  useEffect(() => {
+    if (!user) return
+    let seen = null
+    try {
+      seen = sessionStorage.getItem('se-salut')
+      sessionStorage.setItem('se-salut', who)
+    } catch {
+      /* rien */
+    }
+    if (seen === who) return
+    const id = setTimeout(() => mascot.say('happy', `Bonjour ${user.firstName}  ! Ravi de vous voir.`), 350)
+    return () => clearTimeout(id)
+  }, [who]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Nouvelle météo
   const note = weatherNote(w)
   useEffect(() => {
@@ -263,7 +281,7 @@ export function FloatingMascot({ entry, level, epure }) {
     if (entry) {
       document.getElementById('essentiel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       setTimeout(() => document.querySelector('.chat-form input')?.focus({ preventScroll: true }), 500)
-    } else show('Bonjour, je suis Léon ! Ouvrez un produit : je l’adapte à votre niveau et à la météo.')
+    } else show(user ? `Bonjour ${user.firstName}, c’est Léon ! Ouvrez un produit : je l’adapte à votre profil et à la météo.` : 'Bonjour, je suis Léon ! Ouvrez un produit : je l’adapte à votre niveau et à la météo.')
   }
 
   return (

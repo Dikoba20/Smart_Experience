@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { cart, useCart, useDrawer, cartCount, cartTotal, FREE_SHIPPING } from '../cart.js'
 import { bySlug } from '../data/catalog.js'
 import { euros } from '../engine/adapt.js'
 import { ProductVisual } from './Visual.jsx'
+import { requireLogin, useAccount } from '../account.js'
 
 const shippingOf = (subtotal) => (subtotal === 0 || subtotal >= FREE_SHIPPING ? 0 : 4.99)
 
@@ -132,24 +133,9 @@ export function MiniCart() {
 // Page panier complète
 export function Cart() {
   const items = useCart()
-  const [ordered, setOrdered] = useState(false)
+  const { user } = useAccount()
   const subtotal = cartTotal(items)
   const shipping = shippingOf(subtotal)
-
-  if (ordered) {
-    return (
-      <div className="cart cart-done">
-        <div className="done-check" aria-hidden="true">
-          ✓
-        </div>
-        <h1>Merci pour votre commande !</h1>
-        <p className="lead">Boutique de démonstration : aucune commande réelle n’a été passée.</p>
-        <a className="btn-primary" href="#catalogue">
-          Continuer mes achats
-        </a>
-      </div>
-    )
-  }
 
   if (!items.length) {
     return (
@@ -187,9 +173,16 @@ export function Cart() {
             <span>Total</span>
             <span>{euros(subtotal + shipping)}</span>
           </p>
-          <button className="btn-primary" onClick={() => (cart.clear(), setOrdered(true), window.scrollTo(0, 0))}>
+          <button className="btn-primary" onClick={() => (user ? (location.hash = 'commande') : requireLogin('panier'))}>
             Valider ma commande
           </button>
+          <p className="hint account-hint">
+            {user ? (
+              <>Connecté·e en tant que <strong>{user.firstName}</strong>. <a href="#compte">Mon compte</a></>
+            ) : (
+              <>Un compte est demandé pour commander. <a href="#connexion" onClick={() => requireLogin('panier')}>Se connecter</a> ou <a href="#inscription" onClick={(e) => (e.preventDefault(), requireLogin('panier'), (location.hash = 'inscription'))}>créer un compte</a> en 30 secondes.</>
+            )}
+          </p>
           <p className="hint">🔒 Paiement sécurisé · Retours gratuits sous 365 jours</p>
         </aside>
       </div>

@@ -3,11 +3,16 @@ import { bySlug, UNIVERS } from './data/catalog.js'
 import { rewriteForLevel, reportToText } from './engine/smart.js'
 import { BuyBox } from './components/BuyBox.jsx'
 import { SECTIONS, Similaires } from './components/Sections.jsx'
+import { WeatherBanner } from './components/Weather.jsx'
+import { FloatingMascot } from './components/Mascot.jsx'
 import { Home, Catalogue, homeSummary, LEVELS } from './components/Home.jsx'
 import { fit, Stars, LEVEL_TEXT } from './components/Card.jsx'
 import { ProductVisual } from './components/Visual.jsx'
 import { Cart, MiniCart } from './components/Cart.jsx'
 import { cart, useCart, cartCount } from './cart.js'
+import { AuthPage, AccountPage, Checkout, Confirmation } from './components/Account.jsx'
+import { useAccount, getUser, updateProfile } from './account.js'
+import { chooseCity, useWeather } from './engine/weather.js'
 
 // Préférences mémorisées localement (confort uniquement, la page marche sans)
 function usePref(key, initial) {
@@ -27,9 +32,11 @@ function usePref(key, initial) {
   return [v, setV]
 }
 
+const PAGES = ['catalogue', 'panier', 'connexion', 'inscription', 'compte', 'commande', 'confirmation']
+const TITLES = { catalogue: 'Catalogue', panier: 'Panier', connexion: 'Connexion', inscription: 'Créer un compte', compte: 'Mon compte', commande: 'Commande', confirmation: 'Commande confirmée' }
 const readRoute = () => {
   const h = decodeURIComponent(location.hash.slice(1))
-  return h === 'catalogue' || h === 'panier' || bySlug[h] ? h : 'accueil'
+  return PAGES.includes(h) || bySlug[h] ? h : 'accueil'
 }
 
 export function Logo() {
@@ -53,6 +60,7 @@ const Icon = {
   bag: 'M5 8h14l-1 12H6L5 8zM9 8a3 3 0 0 1 6 0',
   eye: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  account: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6.6 18.4a6 6 0 0 1 10.8 0',
 }
 const Svg = ({ d, size = 22 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -74,6 +82,22 @@ export default function App() {
 
   const entry = bySlug[route]
   const count = cartCount(useCart())
+  const { user } = useAccount()
+  const weather = useWeather()
+
+  // À la connexion : on reprend le niveau et la ville du profil
+  const who = user?.email
+  useEffect(() => {
+    const u = getUser()
+    if (!u) return
+    if (u.profile.level) setLevel(u.profile.level)
+    if (u.profile.city && weather.status === 'idle') chooseCity(u.profile.city).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [who])
+  // Et quand le niveau change, le profil le retient
+  useEffect(() => {
+    if (getUser() && getUser().profile.level !== level) updateProfile({ level })
+  }, [level, who])
 
   // Navigation par ancre, avec transition douce (View Transitions si dispo)
   useEffect(() => {
@@ -98,9 +122,10 @@ export default function App() {
     root.dataset.archetype = entry?.profile.archetype || 'accueil'
     root.dataset.contrast = contrast
     root.dataset.readable = readable
+    root.dataset.epure = epure
     root.style.setProperty('--scale', scale)
-    document.title = entry ? `${entry.p.name} · Smart Experience` : route === 'catalogue' ? 'Catalogue · Smart Experience' : route === 'panier' ? 'Panier · Smart Experience' : 'Smart Experience · Équipement sportif'
-  }, [entry, route, contrast, readable, scale])
+    document.title = entry ? `${entry.p.name} · Smart Experience` : TITLES[route] ? `${TITLES[route]} · Smart Experience` : 'Smart Experience · Équipement sportif'
+  }, [entry, route, contrast, readable, scale, epure])
 
   const notify = useCallback((msg) => {
     setToast(msg)
@@ -149,6 +174,9 @@ export default function App() {
           <div className="header-actions">
             <LevelMenu level={level} setLevel={setLevel} />
             <ComfortMenu {...{ epure, setEpure, contrast, setContrast, readable, setReadable, scale, setScale, summary }} />
+            <a className={`icon-btn account-btn ${user ? 'signed' : ''}`} href={user ? '#compte' : '#connexion'} aria-label={user ? `Mon compte, ${user.firstName}` : 'Se connecter ou créer un compte'} title={user ? `Mon compte (${user.firstName})` : 'Se connecter'}>
+              {user ? <span className="account-initial" aria-hidden="true">{user.firstName[0].toUpperCase()}</span> : <Svg d={Icon.account} />}
+            </a>
             <button className="icon-btn cart-btn" onClick={() => cart.open()} aria-label={`Ouvrir le panier, ${count} article${count > 1 ? 's' : ''}`}>
               <Svg d={Icon.bag} />
               {count > 0 && (
@@ -164,6 +192,10 @@ export default function App() {
       <main id="main" className={route === 'accueil' ? '' : 'wrap'} tabIndex="-1">
         {route === 'accueil' && <Home setFilters={setFilters} level={level} setLevel={setLevel} />}
         {route === 'panier' && <Cart />}
+        {(route === 'connexion' || route === 'inscription') && <AuthPage key={route} mode={route} level={level} />}
+        {route === 'compte' && <AccountPage level={level} setLevel={setLevel} />}
+        {route === 'commande' && <Checkout />}
+        {route === 'confirmation' && <Confirmation />}
         {route === 'catalogue' && <Catalogue level={level} filters={filters} setFilters={setFilters} />}
         {entry && <ProductPage key={entry.p.id} {...entry} {...{ level, setLevel, epure, notify }} />}
       </main>
@@ -210,10 +242,15 @@ export default function App() {
             </ul>
           </div>
         </div>
-        <p className="wrap foot-legal">© 2026 Smart Experience · Livraison offerte dès 50 € · Retours gratuits sous 365 jours · Boutique de démonstration, Nuit de l’Info 2026</p>
+        <p className="wrap foot-legal">© 2026 Smart Experience · Livraison offerte dès 50 € · Retours gratuits sous 365 jours · Boutique de démonstration, Nuit de l’Info 2026 ·{' '}
+          <a href="https://memoire2046.vercel.app" target="_blank" rel="noopener noreferrer">
+            Thème national : le musée Mémoire 2046
+          </a>
+        </p>
       </footer>
 
       <MiniCart />
+      <FloatingMascot entry={entry} level={level} epure={epure} />
 
       <div className={`toast ${toast ? 'show' : ''}`} role="status" aria-live="polite">
         {toast}
@@ -336,7 +373,7 @@ function Toggle({ on, set, label, hint }) {
 function ProductPage({ p, extra, profile, level, setLevel, epure, notify }) {
   const [modelIdx, setModelIdx] = useState(0)
   const [img, setImg] = useState(0)
-  const [height, setHeight] = useState(176)
+  const [height, setHeight] = useState(() => +getUser()?.profile.height || 176)
   const model = p.models[modelIdx]
   const rider = p.geometry?.rider
   const recommendedSize = rider
@@ -404,6 +441,8 @@ function ProductPage({ p, extra, profile, level, setLevel, epure, notify }) {
           <BuyBox {...{ p, extra, archetype: profile.archetype, modelIdx, setModelIdx: (i) => (setModelIdx(i), setImg(0)), height, setHeight, recommendedSize, notify }} />
         </div>
       </div>
+
+      <WeatherBanner p={p} />
 
       {!epure && (
         <nav className="toc" aria-label="Sections de la fiche">
