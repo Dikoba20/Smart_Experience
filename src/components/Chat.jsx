@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { answer, SUGGESTIONS } from '../engine/chat.js'
+import { answer, detectIntent, SUGGESTIONS } from '../engine/chat.js'
+import { weatherNote } from '../engine/weather.js'
+import { mascot } from './Mascot.jsx'
 import { chatWithAI } from '../engine/llm.js'
 import { cart } from '../cart.js'
+import { getUser } from '../account.js'
 
 // Reconnaissance vocale (Chrome, Edge) : absente de Firefox, on le gère proprement
 const Recognition = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null
@@ -20,7 +23,8 @@ function say(text, onEnd) {
   u.rate = 1.02
   const v = frenchVoice()
   if (v) u.voice = v
-  u.onend = u.onerror = () => onEnd?.()
+  u.onstart = () => mascot.talk(true)
+  u.onend = u.onerror = () => (mascot.talk(false), onEnd?.())
   speechSynthesis.speak(u)
 }
 
@@ -30,7 +34,7 @@ function say(text, onEnd) {
  * Les actions (taille, panier, niveau, section) sont toujours calculées localement.
  */
 export function Chat({ p, extra, level, setLevel, setHeight, catalog, aiOn }) {
-  const [msgs, setMsgs] = useState([{ from: 'bot', text: `Bonjour ! Posez-moi vos questions sur ce produit, à l’écrit ou à voix haute.` }])
+  const [msgs, setMsgs] = useState(() => [{ from: 'bot', text: `Bonjour${getUser() ? ` ${getUser().firstName}` : ''} ! Posez-moi vos questions sur ce produit, à l’écrit ou à voix haute.` }])
   const [input, setInput] = useState('')
   const [typing, setTyping] = useState(false)
   const [listening, setListening] = useState(false)
@@ -53,6 +57,7 @@ export function Chat({ p, extra, level, setLevel, setHeight, catalog, aiOn }) {
     () => () => {
       recRef.current?.abort()
       if (canSpeak) speechSynthesis.cancel()
+      mascot.talk(false)
     },
     [],
   )
@@ -64,6 +69,7 @@ export function Chat({ p, extra, level, setLevel, setHeight, catalog, aiOn }) {
       document.querySelector('.buybox')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     } else if (a.type === 'accessory') cart.addAccessory(a.item, p)
     else if (a.type === 'cart') document.querySelector('.buybox .btn-primary')?.click()
+    else if (a.type === 'drawer') cart.open()
     else if (a.type === 'open') location.hash = a.slug
     else if (a.type === 'scroll') document.querySelector(a.target)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
@@ -77,14 +83,16 @@ export function Chat({ p, extra, level, setLevel, setHeight, catalog, aiOn }) {
     const history = msgs.filter((m) => m.from !== 'bot' || m.text).slice(-8)
     setMsgs((m) => [...m, { from: 'me', text: q }])
     setTyping(true)
+    mascot.say('think')
 
     const local = answer(q, { p, extra, level, catalog })
     let text = local.text
     let byAI = false
     const started = Date.now()
-    if (aiOn) {
+    // La météo et les actions restent calculées localement (données fraîches du navigateur)
+    if (aiOn && detectIntent(q).intent !== 'meteo') {
       try {
-        text = await chatWithAI(p, extra, level, history, q)
+        text = await chatWithAI(p, { ...extra, meteo: weatherNote() }, level, history, q)
         byAI = true
       } catch {
         // le moteur local prend le relais
@@ -103,6 +111,10 @@ export function Chat({ p, extra, level, setLevel, setHeight, catalog, aiOn }) {
       say(text, () => {
         if (voiceRef.current) listen(true)
       })
+    } else {
+      // Réponse écrite : Léon « parle » le temps de la lire
+      mascot.talk(true)
+      setTimeout(() => mascot.talk(false), Math.min(3200, 600 + text.length * 25))
     }
   }
 

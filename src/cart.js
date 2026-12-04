@@ -41,6 +41,9 @@ function save(next) {
 // Taille proposée par défaut : la première disponible
 export const defaultSize = (p) => (p.models[0].skus.find((s) => s.available) || p.models[0].skus[0]).size
 
+// Léon, la mascotte, fête chaque ajout au panier
+const cheer = () => window.dispatchEvent(new CustomEvent('se:mascot', { detail: { mood: 'happy', text: 'Ajouté au panier !' } }))
+
 export const cart = {
   add(p, size = defaultSize(p), qty = 1) {
     const list = items.get()
@@ -50,6 +53,7 @@ export const cart = {
     if (line) save(list.map((i) => (i.id === id ? { ...i, qty: i.qty + qty } : i)))
     else save([...list, { id, slug: p.slug, name: p.name, brand: p.brand, size, price: sku.price, qty }])
     ui.set({ open: true, last: id })
+    cheer()
   },
   // Accessoire conseillé sur une fiche (il n'a pas de page à lui)
   addAccessory(a, parent) {
@@ -58,6 +62,7 @@ export const cart = {
     if (list.some((i) => i.id === id)) save(list.map((i) => (i.id === id ? { ...i, qty: i.qty + 1 } : i)))
     else save([...list, { id, slug: parent.slug, name: a.name, brand: 'Accessoire', size: 'Unique', price: a.price, qty: 1, accessory: true }])
     ui.set({ open: true, last: id })
+    cheer()
   },
   setQty(id, qty) {
     const list = items.get()

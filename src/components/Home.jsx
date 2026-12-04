@@ -4,6 +4,7 @@ import { euros } from '../engine/adapt.js'
 import { PHOTOS } from '../../data/photos.js'
 import { ProductCard, fit, useReveal, LEVEL_TEXT } from './Card.jsx'
 import { photoUrl, photoOf } from './Visual.jsx'
+import { useAccount } from '../account.js'
 
 // Une photo d'article pour illustrer chaque univers
 const UNIVERS_PHOTO = {
@@ -72,13 +73,16 @@ function Rail({ title, kicker, items, level, action }) {
 export function Home({ setFilters, level, setLevel }) {
   const ref = useReveal([level])
   const counts = useMemo(() => Object.fromEntries(UNIVERS.map((u) => [u, catalog.filter((e) => e.p.univers === u).length])), [])
+  const { user } = useAccount()
+  const fav = user?.profile.sports || []
+  // Sports préférés du compte : ces articles passent devant, à niveau égal
   const forYou = useMemo(
     () =>
       catalog
-        .map((e) => ({ ...e, f: fit(e.p, level) }))
+        .map((e) => ({ ...e, f: fit(e.p, level) - (fav.some((s) => e.p.sports?.includes(s)) ? 0.5 : 0) }))
         .sort((a, b) => a.f - b.f || b.p.rating - a.p.rating)
         .slice(0, 10),
-    [level],
+    [level, fav.join()], // eslint-disable-line react-hooks/exhaustive-deps
   )
   const deals = useMemo(() => catalog.filter((e) => e.p.models[0].skus.some((s) => s.previousPrice)), [])
   const top = useMemo(() => [...catalog].sort((a, b) => b.p.rating - a.p.rating || b.p.reviewsCount - a.p.reviewsCount).slice(0, 10), [])
@@ -209,7 +213,7 @@ export function Home({ setFilters, level, setLevel }) {
           </div>
         </div>
       </section>
-      <Rail key={level} title={`Notre sélection pour un profil ${LEVEL_TEXT[level]}`} items={forYou} level={level} action={<a href="#catalogue" className="link-more">Tout voir</a>} />
+      <Rail key={level} title={user ? `Pour vous, ${user.firstName} : profil ${LEVEL_TEXT[level]}${fav.length ? `, ${fav.slice(0, 2).join(' et ')}` : ''}` : `Notre sélection pour un profil ${LEVEL_TEXT[level]}`} items={forYou} level={level} action={<a href="#catalogue" className="link-more">Tout voir</a>} />
 
       {deals.length > 0 && <Rail title="Les bons plans du moment" kicker="Prix en baisse" items={deals} level={level} />}
 

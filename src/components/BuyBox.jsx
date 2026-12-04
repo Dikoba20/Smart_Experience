@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { euros } from '../engine/adapt.js'
 import { cart } from '../cart.js'
+import { getUser } from '../account.js'
 
 // Assistants de taille : chacun transforme une mesure simple en taille du produit
 export const GUIDES = {
@@ -79,7 +80,9 @@ export function BuyBox({ p, extra, archetype, modelIdx, setModelIdx, height, set
   const model = p.models[modelIdx]
   const skus = model.skus
   const guide = extra.sizeGuide?.type && GUIDES[extra.sizeGuide.type] ? extra.sizeGuide : skus.some((s) => s.size.includes('/')) ? { type: 'shoe' } : null
-  const [measure, setMeasure] = useState('')
+  // Pointure reprise du profil du compte, si on la connaît
+  const shoe = guide?.type === 'shoe' ? getUser()?.profile.shoe || '' : ''
+  const [measure, setMeasure] = useState(String(shoe))
   const [picked, setPicked] = useState(null)
   const [sessions, setSessions] = useState(2)
   const [lots, setLots] = useState(1)
@@ -137,6 +140,7 @@ export function BuyBox({ p, extra, archetype, modelIdx, setModelIdx, height, set
             {guided ? (
               <>
                 Prenez la taille <strong>{guided}</strong>.
+                {shoe && String(shoe) === measure && <span className="from-profile"> D’après la pointure de votre compte.</span>}
               </>
             ) : measure ? (
               'Mesure hors grille : choisissez ci-dessous ou demandez conseil.'

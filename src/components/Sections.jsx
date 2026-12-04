@@ -7,6 +7,8 @@ import { rewriteForLevel, levelAdvice, summarizeReviews } from '../engine/smart.
 import { ProductCard } from './Card.jsx'
 import { Chat } from './Chat.jsx'
 import { cart } from '../cart.js'
+import { AvatarMascot } from './Mascot.jsx'
+import { accessoryFits, useWeather } from '../engine/weather.js'
 
 const LEVEL_LABEL = { debutant: 'débutant', intermediaire: 'pratiquant régulier', expert: 'expert' }
 
@@ -23,7 +25,7 @@ function Section({ id, title, kicker, children }) {
 /* ---------- Essentiel : l'assistant réécrit la fiche selon le niveau ---------- */
 const SOURCE = { local: 'Moteur intelligent local · instantané, sans envoi de données', ai: 'IA générative Claude' }
 
-function Essentiel({ p, extra, level, setLevel, setHeight }) {
+function Essentiel({ p, extra, level, setLevel, setHeight, archetype }) {
   const report = useMemo(() => rewriteForLevel(p, level, extra), [p, level, extra])
   const advice = useMemo(() => levelAdvice(p, level, catalog), [p, level])
   const [thinking, setThinking] = useState(true)
@@ -57,9 +59,7 @@ function Essentiel({ p, extra, level, setLevel, setHeight }) {
     <Section id="essentiel" title="Ce qui compte pour vous" kicker={`Fiche réécrite pour un profil ${LEVEL_LABEL[level]}`}>
       <div className={`assistant ${thinking ? 'thinking' : ''}`} aria-busy={thinking}>
         <header className="assistant-head">
-          <span className="assistant-badge" aria-hidden="true">
-            ✦
-          </span>
+          <AvatarMascot p={p} tech={archetype === 'technique'} />
           <div>
             <p className="assistant-name">Assistant Smart</p>
             <p className="assistant-source">{usingAI ? SOURCE.ai : SOURCE.local}</p>
@@ -380,11 +380,15 @@ function Durabilite({ p, extra }) {
 
 /* ---------- Accessoires contextuels ---------- */
 function Accessoires({ p, extra }) {
+  const w = useWeather()
+  // Les accessoires utiles pour la météo de demain passent en premier
+  const list = extra.accessories.map((a) => ({ a, fits: accessoryFits(a, w) })).sort((x, y) => !!y.fits - !!x.fits)
   return (
     <Section id="accessoires" title="Ça va bien ensemble" kicker="Recommandations">
       <ul className="cards">
-        {extra.accessories.map((a) => (
-          <li key={a.name} className="card">
+        {list.map(({ a, fits }) => (
+          <li key={a.name} className={`card ${fits ? 'weather-fit' : ''}`}>
+            {fits && <span className="badge badge-weather">{fits}</span>}
             {a.fromData && <span className="badge">Conseillé par la fiche produit</span>}
             <h3>{a.name}</h3>
             <p>{a.why}</p>
